@@ -3,17 +3,8 @@
 > 全局 AI 批注工具 · macOS · Rust + Tauri v2  
 > System-wide AI annotation tool for macOS, built with Rust + Tauri v2
 
----
-
-## 简介 · Introduction
-
-**中文**
-
-EverComment 让你在 macOS 任意界面按下快捷键，选中文字或框选屏幕区域，然后向 AI 提问。像 Figma 的评论工具，但作用于整个操作系统。
-
-**English**
-
-EverComment lets you press a hotkey anywhere on macOS, select text or draw screen boxes, and ask AI questions about them. Think of it as Figma's comment tool, but system-wide.
+**像 Figma 的评论工具，但作用于整个操作系统。**  
+*Like Figma's comment tool, but system-wide.*
 
 ---
 
@@ -21,135 +12,169 @@ EverComment lets you press a hotkey anywhere on macOS, select text or draw scree
 
 | 功能 | Feature |
 |------|---------|
-| `Cmd+Shift+C` 进入批注模式 | Enter annotation mode |
-| 自动抓取选中文字（Accessibility API）| Auto-capture selected text |
-| 按 `B` 切换画框模式，可画多个框 | Press `B` for box mode, draw multiple regions |
-| 截图发给 AI | Screenshots sent to AI |
-| 流式 AI 回复气泡 | Streaming AI response bubble |
+| `Cmd+Shift+C` 全局快捷键进入批注模式 | Global hotkey to enter annotation mode |
+| 自动抓取选中文字（Accessibility API）| Auto-capture selected text via Accessibility API |
+| 按 `B` 画框模式，支持多个框同时发送 | Press `B` for multi-box mode |
+| 截取框选区域截图发给 AI | Screenshots of selected regions sent to AI |
+| 流式 AI 回复气泡（SSE）| Streaming AI response bubble via SSE |
 | 支持 Claude / GPT-4o / Gemini | Claude / GPT-4o / Gemini backends |
+| 配置文件热加载 | Config file hot-reload |
 
 ---
 
-## 构建指南 · Build Guide
+## 使用说明 · Usage
 
-### 前置依赖 · Prerequisites
+### 文字批注模式
 
-**中文**
+1. 在任意 App（浏览器、文档、终端等）中**选中一段文字**
+2. 按 `Cmd+Shift+C`
+3. 气泡自动出现在鼠标附近，输入问题后按 `Enter` 发送
+4. AI 流式回复显示在气泡内
+5. 按 `ESC` 或再次按 `Cmd+Shift+C` 退出
+
+### 画框批注模式
+
+1. 按 `Cmd+Shift+C` 进入批注模式
+2. 再按 `B` 切换到画框模式，屏幕变暗并出现十字光标
+3. 拖拽鼠标画出一个或多个框（可画多个）
+4. 画完后按 `Enter` 截图并发送给 AI
+5. 在气泡中输入问题，`ESC` 取消
+
+### Text Annotation Mode
+
+1. **Select any text** in any app (browser, editor, terminal, etc.)
+2. Press `Cmd+Shift+C`
+3. A bubble appears near your cursor — type your question and press `Enter`
+4. AI streams the response into the bubble
+5. Press `ESC` or `Cmd+Shift+C` again to dismiss
+
+### Box Annotation Mode
+
+1. Press `Cmd+Shift+C` to enter annotation mode
+2. Press `B` to switch to box mode — screen dims with a crosshair cursor
+3. Drag to draw one or more boxes over any content
+4. Press `Enter` to capture screenshots and send to AI
+5. Type your question in the bubble; `ESC` to cancel
+
+---
+
+## 安装方法 · Installation
+
+### 方法一：下载预构建版本（推荐）
+
+前往 [Releases](https://github.com/Miraclemin/evercomment/releases) 页面，下载最新的 `.dmg` 文件，打开后拖入 `Applications` 文件夹即可。
+
+*Go to the [Releases](https://github.com/Miraclemin/evercomment/releases) page, download the latest `.dmg`, open it and drag EverComment to Applications.*
+
+### 方法二：从源码构建
+
+见下方「部署 & 构建指南」。
+
+---
+
+## 部署 & 构建指南 · Build & Deployment Guide
+
+### 第一步：安装前置依赖
+
+#### Rust
 
 ```bash
-# 1. 安装 Rust（如已安装跳过）
+# 安装 Rust 工具链 · Install Rust toolchain
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source ~/.cargo/env
 
-# 2. 安装 Tauri CLI
+# 验证 · Verify
+rustc --version   # rustc 1.78+
+cargo --version
+```
+
+#### Tauri CLI
+
+```bash
 cargo install tauri-cli --version "^2"
 
-# 3. macOS 需要 Xcode Command Line Tools
+# 验证 · Verify
+cargo tauri --version
+```
+
+#### Xcode Command Line Tools（macOS 必须）
+
+```bash
 xcode-select --install
 ```
 
-**English**
+### 第二步：克隆仓库
 
 ```bash
-# 1. Install Rust (skip if already installed)
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-source ~/.cargo/env
-
-# 2. Install Tauri CLI
-cargo install tauri-cli --version "^2"
-
-# 3. macOS: Xcode Command Line Tools required
-xcode-select --install
+git clone https://github.com/Miraclemin/evercomment.git
+cd evercomment
 ```
 
-### 克隆 & 构建 · Clone & Build
+### 第三步：配置 API Key
+
+**首次运行前**需要创建配置文件：
 
 ```bash
-# 开发模式 · Development
-cd /Users/wanghanming1/evercomment
-cargo tauri dev
+mkdir -p ~/Library/Application\ Support/evercomment
+cat > ~/Library/Application\ Support/evercomment/config.toml << 'EOF'
+[hotkey]
+trigger     = "CmdOrCtrl+Shift+C"
+box_mode_key = "b"
 
-# 生产构建 · Production build
-cargo tauri build
-# 输出 · Output: target/release/bundle/macos/EverComment.app
-```
-
-### 配置 API Key · Configure API Key
-
-**中文**
-
-首次运行后，配置文件自动生成于：
-
-```
-~/Library/Application Support/evercomment/config.toml
-```
-
-编辑该文件填入你的 API Key：
-
-**English**
-
-After first run, the config file is auto-generated at:
-
-```
-~/Library/Application Support/evercomment/config.toml
-```
-
-Edit it to fill in your API keys:
-
-```toml
 [ai]
-default = "claude"   # 可选 · options: "claude" | "openai" | "gemini"
+default = "claude"   # 可选: "claude" | "openai" | "gemini"
 
 [providers.claude]
-api_key = "sk-ant-..."
+api_key = "sk-ant-你的密钥"
 model   = "claude-opus-4-7"
 
 [providers.openai]
-api_key = "sk-..."
+api_key = "sk-你的密钥"
 model   = "gpt-4o"
 
 [providers.gemini]
-api_key = "AIza..."
+api_key = "AIza你的密钥"
 model   = "gemini-2.0-flash"
+EOF
 ```
 
-### macOS 权限 · macOS Permissions
+*The config file is auto-created at `~/Library/Application Support/evercomment/config.toml` on first run. Edit it to set your API keys.*
 
-**中文**
+### 第四步：开发模式运行
 
-首次运行需要在 **系统设置 → 隐私与安全性** 中授权：
-- **辅助功能（Accessibility）** — 读取选中文字
-- **屏幕录制（Screen Recording）** — 截取框选区域
+```bash
+cargo tauri dev
+```
 
-**English**
+> 开发模式下 WebView 支持右键检查元素，方便调试 UI。
 
-On first run, grant permissions in **System Settings → Privacy & Security**:
-- **Accessibility** — required to read selected text
-- **Screen Recording** — required to capture screen regions
+### 第五步：生产构建
 
----
+```bash
+cargo tauri build
+```
 
-## 使用方法 · Usage
+构建产物位于：
 
-**中文**
+```
+target/release/bundle/macos/EverComment.app   ← 直接运行
+target/release/bundle/dmg/EverComment_*.dmg   ← 分发安装包
+```
 
-1. 启动 EverComment
-2. 在任意 App 中选中文字，按 `Cmd+Shift+C`
-   - 气泡自动出现，直接输入问题，回车发送
-3. 或按 `Cmd+Shift+C` 后再按 `B`，进入画框模式
-   - 拖拽画出一个或多个框，按 `Enter` 发送
-   - `ESC` 取消
-4. 再次按 `Cmd+Shift+C` 退出批注模式
+将 `.app` 拖入 `/Applications` 即可全局使用。
 
-**English**
+*Built artifacts are in `target/release/bundle/`. Drag the `.app` to `/Applications` for system-wide use.*
 
-1. Launch EverComment
-2. Select text in any app, press `Cmd+Shift+C`
-   - A bubble appears — type your question and press Enter
-3. Or press `Cmd+Shift+C` then `B` for box mode
-   - Drag to draw one or more boxes, press `Enter` to submit
-   - `ESC` to cancel
-4. Press `Cmd+Shift+C` again to exit annotation mode
+### macOS 权限授权（必须）
+
+首次启动后，前往 **系统设置 → 隐私与安全性**，分别开启：
+
+| 权限 | 用途 |
+|------|------|
+| **辅助功能 (Accessibility)** | 读取任意 App 中选中的文字 |
+| **屏幕录制 (Screen Recording)** | 截取画框区域的屏幕内容 |
+
+*After first launch, go to **System Settings → Privacy & Security** and enable both Accessibility and Screen Recording for EverComment.*
 
 ---
 
@@ -158,25 +183,79 @@ On first run, grant permissions in **System Settings → Privacy & Security**:
 ```
 evercomment/
 ├── src/
-│   ├── lib.rs          # Tauri commands & state
-│   ├── controller.rs   # State machine (Idle/TextMode/BoxMode/Bubble)
-│   ├── config.rs       # Config load/save
-│   ├── bubble.rs       # Bubble window management
+│   ├── lib.rs               # Tauri commands & app state
+│   ├── controller.rs        # State machine: Idle → TextMode / BoxMode → Bubble
+│   ├── config.rs            # Config load/save (TOML)
+│   ├── bubble.rs            # Bubble WebView window management
 │   ├── ai/
-│   │   ├── router.rs   # AI backend router
-│   │   ├── claude.rs   # Anthropic Claude SSE
-│   │   ├── openai.rs   # OpenAI SSE
-│   │   └── gemini.rs   # Google Gemini SSE
+│   │   ├── router.rs        # AI backend dispatcher
+│   │   ├── claude.rs        # Anthropic Claude SSE client
+│   │   ├── openai.rs        # OpenAI chat completions SSE
+│   │   └── gemini.rs        # Google Gemini SSE
 │   └── capture/
-│       ├── accessibility.rs  # Selected text via AXUIElement
-│       └── screenshot.rs     # Screen region capture
-└── ui/
-    ├── overlay/        # Box drawing overlay (canvas)
-    └── bubble/         # AI chat bubble
+│       ├── accessibility.rs # Selected text via AXUIElement
+│       └── screenshot.rs    # Screen region PNG capture
+├── ui/
+│   ├── overlay/             # Box drawing overlay (canvas-based)
+│   │   ├── index.html
+│   │   ├── overlay.css
+│   │   └── overlay.js
+│   └── bubble/              # AI chat bubble UI
+│       ├── index.html
+│       ├── bubble.css
+│       └── bubble.js
+├── tauri.conf.json
+└── Cargo.toml
 ```
+
+---
+
+## 配置说明 · Configuration Reference
+
+配置文件路径：`~/Library/Application Support/evercomment/config.toml`
+
+```toml
+[hotkey]
+trigger      = "CmdOrCtrl+Shift+C"  # 主快捷键
+box_mode_key = "b"                   # 切换画框模式的键
+
+[ai]
+default = "claude"   # 默认使用的 AI 后端
+
+[providers.claude]
+api_key = ""
+model   = "claude-opus-4-7"
+
+[providers.openai]
+api_key = ""
+model   = "gpt-4o"
+
+[providers.gemini]
+api_key = ""
+model   = "gemini-2.0-flash"
+```
+
+---
+
+## 常见问题 · FAQ
+
+**Q: 快捷键没有反应？**  
+A: 检查「系统设置 → 隐私与安全性 → 辅助功能」，确认 EverComment 已授权。
+
+**Q: 画框截图全黑？**  
+A: 检查「系统设置 → 隐私与安全性 → 屏幕录制」，确认 EverComment 已授权。
+
+**Q: AI 无响应或报错？**  
+A: 检查 `config.toml` 中对应后端的 `api_key` 是否填写正确。
+
+**Q: The hotkey doesn't work?**  
+A: Go to System Settings → Privacy & Security → Accessibility and ensure EverComment is enabled.
+
+**Q: Box screenshots are black?**  
+A: Go to System Settings → Privacy & Security → Screen Recording and ensure EverComment is enabled.
 
 ---
 
 ## License
 
-MIT
+MIT © 2025 Miraclemin

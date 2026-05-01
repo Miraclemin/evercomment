@@ -5,12 +5,56 @@ pub mod config;
 pub mod controller;
 
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
 
 pub struct AppState {
     pub controller: Mutex<controller::Controller>,
     pub config: Mutex<config::AppConfig>,
+}
+
+#[tauri::command]
+async fn ask_ai(app: AppHandle, question: String) {
+    let (backend_name, api_key, model) = {
+        let state = app.state::<AppState>();
+        let cfg = state.config.lock().unwrap();
+        let backend = cfg.ai.default.clone();
+        let p = cfg.providers.get(&backend).cloned().unwrap_or(config::ProviderConfig {
+            api_key: String::new(),
+            model: "claude-opus-4-7".into(),
+        });
+        (backend, p.api_key, p.model)
+    };
+
+    let router = ai::router::Router { backend_name, api_key, model };
+    let req = ai::router::AiRequest {
+        question,
+        context_text: None,
+        images_b64: vec![],
+    };
+
+    match router.stream(req).await {
+        Err(e) => { let _ = app.emit("ai-error", e.to_string()); }
+        Ok(mut stream) => {
+            use futures_util::StreamExt;
+            while let Some(result) = stream.next().await {
+                match result {
+                    Ok(token) => { let _ = app.emit("ai-token", token); }
+                    Err(e) => { let _ = app.emit("ai-error", e.to_string()); break; }
+                }
+            }
+            let _ = app.emit("ai-done", ());
+        }
+    }
+}
+
+#[tauri::command]
+fn close_bubble(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("bubble") {
+        let _ = win.hide();
+    }
+    let state = app.state::<AppState>();
+    state.controller.lock().unwrap().escape();
 }
 
 #[tauri::command]
@@ -41,7 +85,7 @@ pub fn run() {
             controller: Mutex::new(controller::Controller::new()),
             config: Mutex::new(cfg),
         })
-        .invoke_handler(tauri::generate_handler![submit_boxes, close_overlay])
+        .invoke_handler(tauri::generate_handler![ask_ai, close_bubble, submit_boxes, close_overlay])
         .setup(|app| {
             register_hotkey(app.handle())?;
             Ok(())

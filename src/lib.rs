@@ -13,6 +13,25 @@ pub struct AppState {
     pub config: Mutex<config::AppConfig>,
 }
 
+#[tauri::command]
+fn submit_boxes(app: AppHandle, boxes: Vec<serde_json::Value>) {
+    eprintln!("[EverComment] boxes received: {:?}", boxes);
+    if let Some(win) = app.get_webview_window("overlay") {
+        let _ = win.hide();
+    }
+    let state = app.state::<AppState>();
+    state.controller.lock().unwrap().escape();
+}
+
+#[tauri::command]
+fn close_overlay(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("overlay") {
+        let _ = win.hide();
+    }
+    let state = app.state::<AppState>();
+    state.controller.lock().unwrap().escape();
+}
+
 pub fn run() {
     let cfg = config::load().unwrap_or_default();
 
@@ -22,6 +41,7 @@ pub fn run() {
             controller: Mutex::new(controller::Controller::new()),
             config: Mutex::new(cfg),
         })
+        .invoke_handler(tauri::generate_handler![submit_boxes, close_overlay])
         .setup(|app| {
             register_hotkey(app.handle())?;
             Ok(())

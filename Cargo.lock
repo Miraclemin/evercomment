@@ -907,6 +907,7 @@ dependencies = [
  "core-foundation 0.9.4",
  "dirs 5.0.1",
  "futures-util",
+ "image",
  "objc2 0.5.2",
  "objc2-app-kit 0.2.2",
  "objc2-foundation 0.2.2",
